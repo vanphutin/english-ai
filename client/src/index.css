@@ -1,0 +1,163 @@
+/* src/index.css */
+@import "tailwindcss";
+
+/* ==== CSS VARIABLES – LIGHT & DARK ==== */
+:root {
+  /* --- Neutral scale --- */
+  --color-bg: #e4e4e4d8;
+  --color-surface: #f8fafc; /* cards, popover */
+  --color-muted: #e2e8f0; /* borders, separators */
+  --color-border: #cbd5e1;
+
+  /* --- Text --- */
+  --color-text: #111827; /* gray-900 */
+  --color-text-muted: #6b7280; /* gray-500 */
+
+  /* --- Accent spectrum --- */
+  --color-accent: #0ea5e9; /* sky-500 */
+  --color-accent-light: #38bdf8; /* sky-400 */
+  --color-accent-dark: #0284c7; /* sky-600 */
+
+  /* --- Extra functional colors --- */
+  --color-success: #22c55e; /* green-500 */
+  --color-warning: #f59e0b; /* amber-500 */
+  --color-error: #ef4444; /* red-500 */
+
+  /* --- Decorative highlights --- */
+  --color-gradient-from: #0ea5e9;
+  --color-gradient-to: #6366f1; /* indigo-500 */
+}
+
+/* Dark mode variables */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f172a; /* slate-900 */
+    --color-surface: #1e293b; /* slate-800 */
+    --color-muted: #334155; /* slate-700 */
+    --color-border: #475569; /* slate-600 */
+
+    --color-text: #f1f5f9; /* slate-100 */
+    --color-text-muted: #94a3b8; /* slate-400 */
+
+    --color-accent: #0ea5e9;
+    --color-accent-light: #38bdf8;
+    --color-accent-dark: #0284c7;
+
+    --color-success: #22c55e;
+    --color-warning: #f59e0b;
+    --color-error: #ef4444;
+
+    --color-gradient-from: #0ea5e9;
+    --color-gradient-to: #6366f1;
+  }
+}
+
+/* Allow manual overriding with .dark class */
+
+.dark {
+  --color-bg: #0f172a;
+  --color-surface: #1e293b;
+  --color-muted: #334155;
+  --color-border: #475569;
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+}
+
+/* ==== BASE RESET ==== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: "Inter", system-ui, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* ==== UTILITY CLASSES ==== */
+.bg-bg {
+  background-color: var(--color-bg);
+}
+.bg-surface {
+  background-color: var(--color-surface);
+}
+.bg-muted {
+  background-color: var(--color-muted);
+}
+.border-color {
+  border-color: var(--color-border);
+}
+
+.text-base {
+  color: var(--color-text);
+}
+.text-muted {
+  color: var(--color-text-muted);
+}
+.text-accent {
+  color: var(--color-accent);
+}
+
+.text-success {
+  color: var(--color-success);
+}
+.text-warning {
+  color: var(--color-warning);
+}
+.text-error {
+  color: var(--color-error);
+}
+
+.bg-accent {
+  background-color: var(--color-accent);
+}
+.bg-success {
+  background-color: var(--color-success);
+}
+.bg-warning {
+  background-color: var(--color-warning);
+}
+.bg-error {
+  background-color: var(--color-error);
+}
+
+.bg-gradient {
+  background-image: linear-gradient(
+    135deg,
+    var(--color-gradient-from),
+    var(--color-gradient-to)
+  );
+}
+
+html.dark {
+  --color-bg: #0f172a !important;
+  --color-surface: #1e293b !important;
+  --color-muted: #334155 !important;
+  --color-border: #475569 !important;
+  --color-text: #f1f5f9 !important;
+  --color-text-muted: #94a3b8 !important;
+}
+
+html.light {
+  --color-bg: #e4e4e4d8 !important;
+  --color-surface: #f8fafc !important;
+  --color-muted: #e2e8f0 !important;
+  --color-border: #cbd5e1 !important;
+  --color-text: #111827 !important;
+  --color-text-muted: #6b7280 !important;
+}
