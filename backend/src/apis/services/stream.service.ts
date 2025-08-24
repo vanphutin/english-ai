@@ -1,6 +1,8 @@
 import { Response } from 'express'
 import { StreamUtils } from '../utils/stream.utils'
 import { callMistralStream } from '~/config/gemini'
+import { VocabularyModel } from '../models/vocabulary.model'
+import { getVocabularyByIds } from '../models/ai.model'
 
 export class StreamService {
   // Helper function to clean JSON response from markdown
@@ -22,67 +24,95 @@ export class StreamService {
     return cleaned
   }
 
-  static async generateContentStream(level: string, contentType: string, res: Response): Promise<void> {
+  static async generateContentStream(
+    level: string,
+    contentType: string,
+    vocabularyIds: number[],
+    res: Response
+  ): Promise<void> {
     let prompt: string
+
+    // Lấy danh sách vocab
+    const vocabList = await getVocabularyByIds(vocabularyIds)
+    const wordEnList = vocabList.map((v) => v.word_en).join(', ')
 
     if (level === 'beginner') {
       prompt = `
-    Hãy tạo một đoạn văn tiếng Việt đơn giản, từ 3-6 câu, về chủ đề '${contentType}'.
-    
-    **Yêu cầu ngữ pháp cơ bản (TOEIC 250-450):**
-    - Sử dụng 12 thì, các cấu trúc ngữ pháp cơ bản "
-    - Câu khẳng định, phủ định, nghi vấn đơn giản
-    - Từ nối cơ bản: và, nhưng, hoặc, vì
-    - Cấu trúc: Chủ ngữ + Động từ + Tân ngữ
-    
-    **Yêu cầu nội dung:**
-    - Câu ngắn, từ vựng cơ bản, dễ hiểu
-    - Ngữ pháp đơn giản, rõ ràng, phù hợp người mới học
-    - Ngôn ngữ tự nhiên, gần gũi, đúng ngữ cảnh
-    - Không dùng từ ngữ nhạy cảm về chính trị, tôn giáo
-    - Chỉ trả về đoạn văn bằng **tiếng Việt**, không giải thích thêm
-  `
+BẮT BUỘC: TẤT CẢ ĐẦU RA PHẢI BẰNG TIẾNG VIỆT. KHÔNG SỬ DỤNG BẤT KỲ TỪ TIẾNG ANH NÀO.
+
+VAI TRÒ: Bạn là giáo viên dạy tiếng Việt cho người nước ngoài.
+
+NHIỆM VỤ: Viết một đoạn văn TIẾNG VIỆT đơn giản (0-8 câu) về chủ đề **${contentType}**.
+
+YÊU CẦU:
+1. TIÊU ĐỀ: Đặt tiêu đề trong dấu ** ở đầu đoạn văn
+2. NGÔN NGỮ: 100% TIẾNG VIỆT - không từ tiếng Anh, không giải thích
+3. ĐỘ KHÓ: Sử dụng ngữ pháp cơ bản (TOEIC 250-450)
+   - Câu khẳng định, phủ định, nghi vấn đơn giản
+   - Từ nối cơ bản: và, nhưng, hoặc, vì
+4. TỪ VỰNG: Từ cơ bản, dễ hiểu cho người mới học
+5. VĂN PHONG: Tự nhiên, gần gũi, đúng ngữ cảnh
+6. KIÊNG KỊ: Không đề cập chính trị, tôn giáo, không ký tự đặc biệt
+`
     } else if (level === 'medium') {
       prompt = `
-    Hãy tạo một đoạn văn tiếng Việt trung cấp, từ 6-8 câu, về chủ đề '${contentType}'.
-    
-    **Yêu cầu ngữ pháp trung cấp (TOEIC 450-750):**
-    - Sử dụng 12 thì, các cấu trúc ngữ pháp phức tạp hơn"
-    - Câu điều kiện loại 1: "Nếu trời mưa, tôi sẽ ở nhà"
-    - Câu bị động đơn giản: "Cuốn sách được viết bởi..."
-    - Mệnh đề quan hệ: "Người mà tôi gặp", "Cuốn sách mà tôi đọc"
-    - Từ nối phức tạp hơn: tuy nhiên, do đó, bởi vì, mặc dù
-    - So sánh hơn và nhất: "tốt hơn", "tốt nhất"
-    
-    **Yêu cầu nội dung:**
-    - Câu trung bình, từ vựng trung cấp
-    - Cấu trúc câu đa dạng, mạch lạc
-    - Sử dụng một số thành ngữ thông dụng
-    - Nội dung hấp dẫn, đúng ngữ cảnh
-    - Chỉ trả về đoạn văn bằng **tiếng Việt**, không giải thích thêm
-  `
+BẮT BUỘC: TẤT CẢ ĐẦU RA PHẢI BẰNG TIẾNG VIỆT. KHÔNG SỬ DỤNG BẤT KỲ TỪ TIẾNG ANH NÀO.
+
+VAI TRÒ: Bạn là giáo viên dạy tiếng Việt trình độ trung cấp.
+
+NHIỆM VỤ: Viết đoạn văn TIẾNG VIỆT (6-8 câu) về '${contentType}'.
+
+YÊU CẦU:
+1. TIÊU ĐỀ: Đặt tiêu đề trong dấu ** ở đầu đoạn văn
+2. NGÔN NGỮ: 100% TIẾNG VIỆT - không từ tiếng Anh, không giải thích
+3. ĐỘ KHÓ: Ngữ pháp trung cấp (TOEIC 450-750)
+   - Câu điều kiện loại 1, câu bị động đơn giản
+   - Mệnh đề quan hệ, so sánh hơn/nhất
+   - Từ nối: tuy nhiên, do đó, bởi vì, mặc dù
+4. TỪ VỰNG: Trung cấp, có thể dùng thành ngữ thông dụng
+5. VĂN PHONG: Mạch lạc, đa dạng cấu trúc câu
+6. KIÊNG KỊ: Không ký tự đặc biệt, không từ tiếng Anh
+`
     } else {
       prompt = `
-    Hãy tạo một đoạn văn tiếng Việt nâng cao, từ 8-12 câu, về chủ đề '${contentType}'.
-    
-    **Yêu cầu ngữ pháp nâng cao (TOEIC 750-990):**
-    - Sử dụng 12 thì, các cấu trúc ngữ pháp phức tạp hơn"
-    - Câu điều kiện loại 2, 3: "Nếu tôi có tiền, tôi sẽ...", "Nếu tôi đã biết..."
-    - Câu bị động phức tạp: "Việc này được cho là...", "Dự án đang được thực hiện"
-    - Mệnh đề danh từ: "Việc anh ấy đến muộn là...", "Điều tôi lo lắng là..."
-    - Cấu trúc đảo ngữ: "Không chỉ... mà còn", "Hiếm khi nào..."
-    - Liên từ phức tạp: do đó, tuy nhiên, dù sao đi nữa, bên cạnh đó
-    - Cấu trúc nhấn mạnh: "Chính việc này...", "Điều quan trọng nhất là..."
-    
-    **Yêu cầu nội dung:**
-    - Câu dài, từ vựng chuyên sâu
-    - Cấu trúc câu phức tạp, đa tầng
-    - Sử dụng thành ngữ, tục ngữ phù hợp
-    - Nội dung sâu sắc, có chiều sâu tư duy
-    - Ngôn ngữ tinh tế, mạch lạc
-    - Chỉ trả về đoạn văn bằng **tiếng Việt**, không giải thích thêm
-  `
+BẮT BUỘC: TẤT CẢ ĐẦU RA PHẢI BẰNG TIẾNG VIỆT. KHÔNG SỬ DỤNG BẤT KỲ TỪ TIẾNG ANH NÀO.
+
+VAI TRÒ: Bạn là giáo viên dạy tiếng Việt trình độ nâng cao.
+
+NHIỆM VỤ: Viết đoạn văn TIẾNG VIỆT (8-12 câu) về '${contentType}'.
+
+YÊU CẦU:
+1. TIÊU ĐỀ: Đặt tiêu đề trong dấu ** ở đầu đoạn văn
+2. NGÔN NGỮ: 100% TIẾNG VIỆT - không từ tiếng Anh, không giải thích
+3. ĐỘ KHÓ: Ngữ pháp nâng cao (TOEIC 750-990)
+   - Câu điều kiện loại 2, 3; câu bị động phức tạp
+   - Mệnh đề danh từ, đảo ngữ, cấu trúc nhấn mạnh
+4. TỪ VỰNG: Chuyên sâu, thành ngữ, tục ngữ phù hợp
+5. VĂN PHONG: Tinh tế, mạch lạc, có chiều sâu tư duy
+6. KIÊNG KỊ: Không ký tự đặc biệt, không từ tiếng Anh
+`
     }
+
+    // 👉 Thêm block bắt buộc dùng vocab nếu có
+    if (wordEnList.length > 0) {
+      prompt += `
+
+YÊU CẦU BẮT BUỘC VỀ TỪ VỰNG:
+- PHẢI sử dụng tất cả các từ sau trong đoạn văn: ${wordEnList}
+- Các từ PHẢI được chuyển sang TIẾNG VIỆT một cách tự nhiên, chính xác
+- Các từ PHẢI xuất hiện đúng ngữ cảnh, không gượng ép
+- TUYỆT ĐỐI KHÔNG giữ nguyên từ tiếng Anh trong đoạn văn
+- TUYỆT ĐỐI KHÔNG thêm giải thích hoặc chú thích
+
+LƯU Ý CUỐI: Nếu không có contentType, hãy tự tạo tiêu đề phù hợp với ngữ cảnh.
+`
+    }
+
+    // Thêm dòng nhắc cuối cùng để đảm bảo
+    prompt += `
+
+ĐẦU RA CUỐI CÙNG PHẢI LÀ: Một đoạn văn hoàn chỉnh 100% bằng TIẾNG VIỆT, không có bất kỳ từ tiếng Anh nào, không có giải thích nào khác.
+`
 
     try {
       StreamUtils.setupSSEHeaders(res)
@@ -182,9 +212,12 @@ Chỉ trả về **1 object JSON thuần túy** (KHÔNG sử dụng markdown \`\
   "definition_en": "<định nghĩa ngắn gọn tiếng Anh>",
   "definition_vi": "<dịch nghĩa tiếng Việt>",
   "example_en": "<câu ví dụ tiếng Anh>",
-  "example_vi": "<câu ví dụ tiếng Việt>"
+  "example_vi": "<câu ví dụ tiếng Việt>",
+  "pronunciation": "<cách phát âm>",
+  "synonyms": "<các từ đồng nghĩa>",
+  "antonyms": "<các từ trái nghĩa>"
 }
-
+  
 **Bắt đầu trực tiếp bằng dấu { và kết thúc bằng dấu }**
 Từ: ${word}
 `
@@ -240,174 +273,3 @@ Từ: ${word}
     }
   }
 }
-
-// import { Response } from 'express'
-// import { StreamUtils } from '../utils/stream.utils'
-// import { callMistralStream, callMistral } from '~/config/gemini_old'
-// import { generateContent } from './ai.service'
-
-// export class StreamService {
-//   private static cleanJsonResponse(response: string): string {
-//     let cleaned = response.replace(/```json\s*/g, '').replace(/```\s*/g, '')
-//     cleaned = cleaned.trim()
-//     const firstBrace = cleaned.indexOf('{')
-//     const lastBrace = cleaned.lastIndexOf('}')
-//     if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-//       return cleaned.substring(firstBrace, lastBrace + 1)
-//     }
-//     return cleaned
-//   }
-
-//   /**
-//    * 1. Sinh nội dung luyện tập
-//    */
-//   static async generateContentStream(level: string, contentType: string, res: Response): Promise<void> {
-//     let prompt: string
-//     if (level === 'beginner') {
-//       prompt = `
-//     Hãy tạo một đoạn văn bản tiếng Việt đơn giản từ 1-2 câu, về chủ đề '${contentType}'.
-//     - Phù hợp cho người mới học tiếng Anh, dùng từ vựng cơ bản.
-//     - Cấu trúc câu rõ ràng, dễ dịch sang tiếng Anh.
-//     - Chỉ trả về đoạn văn bằng **tiếng Việt**, không giải thích hay thêm thông tin.
-//     `
-//     } else if (level === 'medium') {
-//       prompt = `
-//     Hãy tạo một đoạn văn ngắn 5-10 câu về chủ đề '${contentType}'.
-//     - Mỗi câu 10-15 từ, sử dụng idioms hoặc từ vựng trung cấp.
-//     - Câu có ngữ pháp tự nhiên, dễ hiểu nhưng có độ thử thách vừa phải.
-//     - Chỉ trả về đoạn văn bằng **tiếng Việt**, không giải thích hay tóm tắt.
-//     `
-//     } else {
-//       prompt = `
-//     Hãy tạo một đoạn văn dài 10-20 câu về chủ đề '${contentType}'.
-//     - Mỗi câu 15-20 từ, nội dung sâu, sử dụng từ chuyên ngành và ngữ cảnh phong phú.
-//     - Câu phức tạp nhưng vẫn logic, giúp nâng cao trình độ đọc hiểu.
-//     - Chỉ trả về đoạn văn bằng **tiếng Việt**, không giải thích hay tóm tắt.
-//     `
-//     }
-
-//     StreamUtils.setupSSEHeaders(res)
-
-//     try {
-//       // thử stream thật
-//       const stream = await callMistralStream(prompt)
-//       await StreamUtils.processOllamaStream(stream, res)
-//     } catch (error) {
-//       console.error('generateContentStream stream error → fallback:', error)
-//       await this.fallbackTextResponse(prompt, res)
-//     }
-//   }
-
-//   /**
-//    * 2. Đánh giá dịch
-//    */
-//   static async evaluateTranslationStream(original: string, translation: string, res: Response): Promise<void> {
-//     const prompt = `
-// Original Vietnamese: "${original}"
-// User's English translation: "${translation}"
-
-// Task (in Vietnamese):
-// 1. Đánh giá độ chính xác của bản dịch (score 0-100).
-// 2. Tập trung phân tích **ngữ pháp và từ loại** từng từ, cụm từ trong bản dịch.
-// 3. Chỉ ra các lỗi ngữ pháp, lỗi từ loại (verb, noun, adjective...) kèm gợi ý sửa.
-// 4. Cung cấp phiên bản tiếng Anh chuẩn nhất.
-// 5. Giải thích các lỗi chính ngắn gọn trong 1-2 câu.
-
-// Output bằng **JSON**, các trường phải như sau:
-// {
-//   "score": number,
-//   "grammar_and_pos_corrections": string,
-//   "perfect_version": string,
-//   "mistakes_explanation": string
-// }
-
-// **Tất cả phần giải thích và corrections phải bằng tiếng Việt**, phần perfect_version vẫn là tiếng Anh.
-// Đảm bảo JSON hợp lệ, không có ký tự đặc biệt gây lỗi.
-// `
-
-//     StreamUtils.setupSSEHeaders(res)
-
-//     try {
-//       // thử stream thật
-//       const stream = await callMistralStream(prompt)
-//       await StreamUtils.processOllamaStream(stream, res)
-//     } catch (error) {
-//       console.error('evaluateTranslationStream stream error → fallback:', error)
-//       await this.fallbackJsonResponse(prompt, res)
-//     }
-//   }
-
-//   /**
-//    * 3. Sinh từ vựng
-//    */
-//   static async generateVocabStream(word: string, res: Response): Promise<void> {
-//     const prompt = `
-//       Generate vocabulary details for word: "${word}".
-//       Return JSON: { "word": string, "definition": string, "examples": string[] }
-//     `
-
-//     StreamUtils.setupSSEHeaders(res)
-
-//     try {
-//       // thử stream thật
-//       const stream = await callMistralStream(prompt)
-//       await StreamUtils.processOllamaStream(stream, res)
-//     } catch (error) {
-//       console.error('generateVocabStream stream error → fallback:', error)
-//       await this.fallbackJsonResponse(prompt, res)
-//     }
-//   }
-
-//   /**
-//    * fallback: xử lý khi chỉ có text
-//    */
-//   private static async fallbackTextResponse(prompt: string, res: Response) {
-//     try {
-//       const text = await callMistral(prompt)
-
-//       const chunks = text.split(/(\.|\?|!)/)
-//       for (const chunk of chunks) {
-//         if (chunk.trim()) {
-//           StreamUtils.sendStreamChunk(res, {
-//             type: 'chunk',
-//             message: chunk.trim()
-//           })
-//           await new Promise((r) => setTimeout(r, 80))
-//         }
-//       }
-
-//       StreamUtils.sendStreamChunk(res, { type: 'end', message: '[DONE]' })
-//       res.end()
-//     } catch (err) {
-//       console.error('fallbackTextResponse error:', err)
-//       StreamUtils.sendStreamChunk(res, { type: 'error', message: 'AI service failed' })
-//       res.end()
-//     }
-//   }
-
-//   /**
-//    * fallback: xử lý khi cần JSON
-//    */
-//   private static async fallbackJsonResponse(prompt: string, res: Response) {
-//     try {
-//       const text = await callMistral(prompt)
-//       const cleaned = this.cleanJsonResponse(text)
-
-//       let parsed: any = null
-//       try {
-//         parsed = JSON.parse(cleaned)
-//       } catch {
-//         parsed = { raw: cleaned }
-//       }
-
-//       // gửi parsed data như chunk cuối
-//       StreamUtils.sendStreamChunk(res, { type: 'parsed', data: parsed })
-//       StreamUtils.sendStreamChunk(res, { type: 'end', message: '[DONE]' })
-//       res.end()
-//     } catch (err) {
-//       console.error('fallbackJsonResponse error:', err)
-//       StreamUtils.sendStreamChunk(res, { type: 'error', message: 'AI service failed' })
-//       res.end()
-//     }
-//   }
-// }

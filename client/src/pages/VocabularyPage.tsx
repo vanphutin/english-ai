@@ -8,6 +8,7 @@ import {
   ErrorMessage,
   Modal,
 } from "../components/common";
+import { VocabularyFormFields } from "../components/stream/StreamVocabulary";
 import type { Vocabulary, VocabularyLevel } from "../api/types/vocabulary";
 import {
   createVocabulary,
@@ -15,6 +16,7 @@ import {
   getVocabulariesByLesson,
   updateVocabulary,
 } from "../api";
+import { useVocabulary } from "../hooks/useVocabulary";
 
 export const VocabularyPage: React.FC = () => {
   const { lessonId } = useParams<{ lessonId: string }>();
@@ -23,14 +25,40 @@ export const VocabularyPage: React.FC = () => {
   const [editingVocabulary, setEditingVocabulary] = useState<Vocabulary | null>(
     null
   );
-  const [formData, setFormData] = useState({
-    word: "",
+  const [manualMode, setManualMode] = useState(false);
+  const [wordToGenerate, setWordToGenerate] = useState("");
+
+  // Validate lessonId
+  const parsedLessonId = lessonId ? Number(lessonId) : NaN;
+  if (isNaN(parsedLessonId)) {
+    console.error("Invalid lessonId:", lessonId);
+  }
+
+  // Use the vocabulary hook for AI generation
+  const {
+    vocab,
+    setVocab,
+    status: vocabStatus,
+    generateVocabularyStream,
+    clearVocabulary,
+  } = useVocabulary();
+
+  // Traditional form data for manual input
+  const [formData, setFormData] = useState<Vocabulary>({
+    id: 0,
+    word_en: "",
     level: "A1" as VocabularyLevel,
-    pos: "",
-    definition_en: "",
-    definition_vi: "",
-    example_en: "",
-    example_vi: "",
+    pos: null,
+    definition_en: null,
+    definition_vi: null,
+    example_en: null,
+    example_vi: null,
+    synonyms: null,
+    antonyms: null,
+    pronunciation: null,
+    created_at: "",
+    updated_at: "",
+    lesson_id: parsedLessonId,
   });
 
   const {
@@ -39,32 +67,16 @@ export const VocabularyPage: React.FC = () => {
     error,
   } = useQuery<Vocabulary[]>({
     queryKey: ["vocabularies", lessonId],
-    queryFn: () => getVocabulariesByLesson(Number(lessonId)),
+    queryFn: () => getVocabulariesByLesson(parsedLessonId),
+    enabled: !isNaN(parsedLessonId),
   });
 
   const createMutation = useMutation({
-    mutationFn: (
-      data: Omit<Vocabulary, "id" | "created_at" | "updated_at"> & {
-        pos: string;
-        definition_en: string;
-        definition_vi: string;
-        example_en: string;
-        example_vi: string;
-        lesson_id?: number;
-      }
-    ) => createVocabulary({ ...data, lesson_id: Number(lessonId) }),
+    mutationFn: (data: Omit<Vocabulary, "id" | "created_at" | "updated_at">) =>
+      createVocabulary({ ...data, lesson_id: parsedLessonId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vocabularies", lessonId] });
-      setIsModalOpen(false);
-      setFormData({
-        word: "",
-        level: "A1",
-        pos: "",
-        definition_en: "",
-        definition_vi: "",
-        example_en: "",
-        example_vi: "",
-      });
+      closeModal();
     },
   });
 
@@ -73,17 +85,7 @@ export const VocabularyPage: React.FC = () => {
       updateVocabulary(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vocabularies", lessonId] });
-      setIsModalOpen(false);
-      setEditingVocabulary(null);
-      setFormData({
-        word: "",
-        level: "A1",
-        pos: "",
-        definition_en: "",
-        definition_vi: "",
-        example_en: "",
-        example_vi: "",
-      });
+      closeModal();
     },
   });
 
@@ -94,29 +96,150 @@ export const VocabularyPage: React.FC = () => {
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingVocabulary) {
-      updateMutation.mutate({ id: editingVocabulary.id, data: formData });
+  const isFormValid = (data: Vocabulary) => {
+    return !!data.word_en?.trim() && !!data.level;
+  };
+
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (manualMode) {
+      if (!isFormValid(formData)) return;
+      if (editingVocabulary) {
+        updateMutation.mutate({
+          id: editingVocabulary.id,
+          data: formData,
+        });
+      } else {
+        createMutation.mutate(formData);
+      }
     } else {
-      createMutation.mutate(formData);
+      if (!isFormValid(vocab)) return;
+      if (editingVocabulary) {
+        updateMutation.mutate({
+          id: editingVocabulary.id || 0,
+          data: {
+            word_en: vocab.word_en,
+            level: vocab.level,
+            pos: vocab.pos,
+            definition_en: vocab.definition_en,
+            definition_vi: vocab.definition_vi,
+            example_en: vocab.example_en,
+            example_vi: vocab.example_vi,
+            synonyms: vocab.synonyms,
+            antonyms: vocab.antonyms,
+            pronunciation: vocab.pronunciation,
+            lesson_id: parsedLessonId,
+          },
+        });
+      } else {
+        createMutation.mutate({
+          word_en: vocab.word_en,
+          level: vocab.level,
+          pos: vocab.pos,
+          definition_en: vocab.definition_en,
+          definition_vi: vocab.definition_vi,
+          example_en: vocab.example_en,
+          example_vi: vocab.example_vi,
+          synonyms: vocab.synonyms,
+          antonyms: vocab.antonyms,
+          pronunciation: vocab.pronunciation,
+          lesson_id: parsedLessonId,
+        });
+      }
     }
   };
 
-  const handleEdit = (vocab: Vocabulary) => {
-    setEditingVocabulary(vocab);
-    setFormData({
-      word: vocab.word_en,
-      level: vocab.level,
-      pos: "",
-      definition_en: "",
-      definition_vi: "",
-      example_en: "",
-      example_vi: "",
-    });
+  const handleEdit = (vocabulary: Vocabulary) => {
+    setEditingVocabulary(vocabulary);
+    if (manualMode) {
+      setFormData({
+        id: vocabulary.id,
+        word_en: vocabulary.word_en,
+        level: vocabulary.level,
+        pos: vocabulary.pos || null,
+        definition_en: vocabulary.definition_en || null,
+        definition_vi: vocabulary.definition_vi || null,
+        example_en: vocabulary.example_en || null,
+        example_vi: vocabulary.example_vi || null,
+        synonyms: vocabulary.synonyms || null,
+        antonyms: vocabulary.antonyms || null,
+        pronunciation: vocabulary.pronunciation || null,
+        created_at: vocabulary.created_at,
+        updated_at: vocabulary.updated_at,
+        lesson_id: vocabulary.lesson_id,
+      });
+    } else {
+      setVocab({
+        word_en: vocabulary.word_en,
+        level: vocabulary.level,
+        pos: vocabulary.pos || null,
+        definition_en: vocabulary.definition_en || null,
+        definition_vi: vocabulary.definition_vi || null,
+        example_en: vocabulary.example_en || null,
+        example_vi: vocabulary.example_vi || null,
+        synonyms: vocabulary.synonyms || null,
+        antonyms: vocabulary.antonyms || null,
+        pronunciation: vocabulary.pronunciation || null,
+        created_at: vocabulary.created_at,
+        updated_at: vocabulary.updated_at,
+        lesson_id: vocabulary.lesson_id,
+      });
+    }
     setIsModalOpen(true);
   };
 
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingVocabulary(null);
+    setManualMode(false);
+    setWordToGenerate("");
+    clearVocabulary();
+    setFormData({
+      id: 0,
+      word_en: "",
+      level: "A1" as VocabularyLevel,
+      pos: null,
+      definition_en: null,
+      definition_vi: null,
+      example_en: null,
+      example_vi: null,
+      synonyms: null,
+      antonyms: null,
+      pronunciation: null,
+      created_at: "",
+      updated_at: "",
+      lesson_id: parsedLessonId,
+    });
+  };
+
+  const handleGenerateVocabulary = async () => {
+    if (!wordToGenerate.trim()) return;
+    await generateVocabularyStream(wordToGenerate.trim());
+  };
+
+  const handleModeSwitch = (isManual: boolean) => {
+    setManualMode(isManual);
+    if (isManual) {
+      clearVocabulary();
+    } else {
+      setFormData({
+        id: 0,
+        word_en: "",
+        level: "A1" as VocabularyLevel,
+        pos: null,
+        definition_en: null,
+        definition_vi: null,
+        example_en: null,
+        example_vi: null,
+        synonyms: null,
+        antonyms: null,
+        pronunciation: null,
+        created_at: "",
+        updated_at: "",
+        lesson_id: parsedLessonId,
+      });
+    }
+  };
   return (
     <div className="container mx-auto p-4">
       <div className="flex justify-between items-center mb-6">
@@ -135,22 +258,54 @@ export const VocabularyPage: React.FC = () => {
           No vocabularies available.
         </p>
       )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {vocabularies?.map((vocab) => (
-          <Card key={vocab.id} className="bg-white dark:bg-gray-800">
-            <h3 className="text-xl font-bold text-text-light dark:text-text-dark">
-              {vocab.word_en}
+        {vocabularies?.map((vocabulary) => (
+          <Card key={vocabulary.id} className="bg-white dark:bg-gray-800 p-4">
+            <h3 className="text-xl font-bold text-text-light dark:text-text-dark mb-2">
+              {vocabulary.word_en}
             </h3>
-            <p className="text-text-light dark:text-text-dark mt-2">
-              Level: {vocab.level}
-            </p>
+            <div className="space-y-2 text-sm text-text-light dark:text-text-dark mb-4">
+              <p>
+                <strong>Level:</strong> {vocabulary.level}
+              </p>
+              {vocabulary.pos && (
+                <p>
+                  <strong>POS:</strong> {vocabulary.pos}
+                </p>
+              )}
+              {vocabulary.definition_en && (
+                <p>
+                  <strong>Definition:</strong> {vocabulary.definition_en}
+                </p>
+              )}
+              {vocabulary.definition_vi && (
+                <p>
+                  <strong>Nghĩa:</strong> {vocabulary.definition_vi}
+                </p>
+              )}
+              {vocabulary.example_en && (
+                <p>
+                  <strong>Example:</strong> {vocabulary.example_en}
+                </p>
+              )}
+              {vocabulary.pronunciation && (
+                <p>
+                  <strong>Pronunciation:</strong> {vocabulary.pronunciation}
+                </p>
+              )}
+            </div>
             <div className="flex gap-2 mt-4">
-              <Button variant="secondary" onClick={() => handleEdit(vocab)}>
+              <Button
+                variant="secondary"
+                onClick={() => handleEdit(vocabulary)}
+                className="flex-1"
+              >
                 Edit
               </Button>
               <Button
                 variant="danger"
-                onClick={() => deleteMutation.mutate(vocab.id)}
+                onClick={() => deleteMutation.mutate(vocabulary.id!)}
                 disabled={deleteMutation.isPending}
               >
                 Delete
@@ -162,127 +317,130 @@ export const VocabularyPage: React.FC = () => {
 
       <Modal
         isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingVocabulary(null);
-          setFormData({
-            word: "",
-            level: "A1",
-            pos: "",
-            definition_en: "",
-            definition_vi: "",
-            example_en: "",
-            example_vi: "",
-          });
-        }}
+        onClose={closeModal}
         title={editingVocabulary ? "Edit Vocabulary" : "Add Vocabulary"}
+        className="max-w-2xl"
       >
-        <form onSubmit={handleSubmit}>
-          <div className="mb-4">
-            <label className="block text-text-light dark:text-text-dark">
-              Word
-            </label>
-            <input
-              type="text"
-              value={formData.word}
-              onChange={(e) =>
-                setFormData({ ...formData, word: e.target.value })
-              }
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
-              required
-            />
-          </div>
-          <div className="mb-4">
-            <label className="block text-text-light dark:text-text-dark">
-              Level
-            </label>
-            <select
-              value={formData.level}
-              onChange={(e) =>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSubmit(e);
+          }}
+        >
+          {!editingVocabulary && (
+            <div className="flex gap-2 p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
+              <Button
+                type="button"
+                variant={!manualMode ? "primary" : "secondary"}
+                onClick={() => handleModeSwitch(false)}
+                className="flex-1"
+              >
+                🤖 AI Generate
+              </Button>
+              <Button
+                type="button"
+                variant={manualMode ? "primary" : "secondary"}
+                onClick={() => handleModeSwitch(true)}
+                className="flex-1"
+              >
+                ✏️ Manual Input
+              </Button>
+            </div>
+          )}
+
+          {!manualMode && (
+            <div className="space-y-4">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Enter word to generate..."
+                  value={wordToGenerate}
+                  onChange={(e) => setWordToGenerate(e.target.value)}
+                  className="flex-1 p-3 border rounded-lg bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
+                />
+                <Button
+                  type="button"
+                  onClick={handleGenerateVocabulary}
+                  disabled={
+                    vocabStatus === "streaming" || !wordToGenerate.trim()
+                  }
+                  isLoading={vocabStatus === "streaming"}
+                >
+                  Generate
+                </Button>
+              </div>
+
+              {vocabStatus === "streaming" && (
+                <div className="text-center py-4">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
+                  <p className="text-sm text-gray-600">
+                    Generating vocabulary...
+                  </p>
+                </div>
+              )}
+
+              {vocab.word_en && (
+                <VocabularyFormFields
+                  vocab={vocab}
+                  setVocab={setVocab}
+                  onSave={handleSubmit}
+                  onClear={clearVocabulary}
+                  editingId={editingVocabulary?.id!.toString() || null}
+                />
+              )}
+            </div>
+          )}
+
+          {manualMode && (
+            <VocabularyFormFields
+              vocab={formData}
+              setVocab={setFormData}
+              onSave={handleSubmit}
+              onClear={() =>
                 setFormData({
-                  ...formData,
-                  level: e.target.value as VocabularyLevel,
+                  id: 0,
+                  word_en: "",
+                  level: "A1" as VocabularyLevel,
+                  pos: null,
+                  definition_en: null,
+                  definition_vi: null,
+                  example_en: null,
+                  example_vi: null,
+                  synonyms: null,
+                  antonyms: null,
+                  pronunciation: null,
+                  created_at: "",
+                  updated_at: "",
+                  lesson_id: parsedLessonId,
                 })
               }
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
+              editingId={editingVocabulary?.id!.toString() || null}
+            />
+          )}
+
+          <div className="flex gap-3 pt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeModal}
+              className="flex-1"
             >
-              <option value="beginner">Beginner</option>
-              <option value="medium">Medium</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </div>
-          <div className="mb-4">
-            <label className="block text-text-light dark:text-text-dark">
-              Part of Speech
-            </label>
-            <input
-              type="text"
-              value={formData.pos}
-              onChange={(e) =>
-                setFormData({ ...formData, pos: e.target.value })
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              isLoading={createMutation.isPending || updateMutation.isPending}
+              disabled={
+                (!manualMode && !isFormValid(vocab)) ||
+                (manualMode && !isFormValid(formData)) ||
+                vocabStatus === "streaming"
               }
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
-            />
+              className="flex-1"
+            >
+              {editingVocabulary ? "Update" : "Add"} Vocabulary
+            </Button>
           </div>
-          <div className="mb-4">
-            <label className="block text-text-light dark:text-text-dark">
-              Definition (English)
-            </label>
-            <input
-              type="text"
-              value={formData.definition_en}
-              onChange={(e) =>
-                setFormData({ ...formData, definition_en: e.target.value })
-              }
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
-            />
-          </div>
-          <div className="mb-4">
-            <label className="block text-text-light dark:text-text-dark">
-              Definition (Vietnamese)
-            </label>
-            <input
-              type="text"
-              value={formData.definition_vi}
-              onChange={(e) =>
-                setFormData({ ...formData, definition_vi: e.target.value })
-              }
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
-            />
-          </div>
-          <div className="mb-4">
-            <label className="block text-text-light dark:text-text-dark">
-              Example (English)
-            </label>
-            <input
-              type="text"
-              value={formData.example_en}
-              onChange={(e) =>
-                setFormData({ ...formData, example_en: e.target.value })
-              }
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
-            />
-          </div>
-          <div className="mb-4">
-            <label className="block text-text-light dark:text-text-dark">
-              Example (Vietnamese)
-            </label>
-            <input
-              type="text"
-              value={formData.example_vi}
-              onChange={(e) =>
-                setFormData({ ...formData, example_vi: e.target.value })
-              }
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text-light dark:text-text-dark"
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={createMutation.isPending || updateMutation.isPending}
-          >
-            {editingVocabulary ? "Update" : "Add"}
-          </Button>
         </form>
       </Modal>
     </div>

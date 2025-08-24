@@ -3,7 +3,7 @@ import { Button } from "../../common";
 
 interface Props {
   status: "idle" | "streaming" | "stopped";
-  contentType: string;
+  // contentType: string;
   startStream: () => void;
   stopStream: () => void;
   resetSession: () => void;
@@ -11,7 +11,7 @@ interface Props {
 
 export const StreamControls: React.FC<Props> = ({
   status,
-  contentType,
+  // contentType,
   startStream,
   stopStream,
   resetSession,
@@ -22,7 +22,7 @@ export const StreamControls: React.FC<Props> = ({
         variant="primary"
         className="flex-1 flex items-center justify-center rounded-xl"
         onClick={startStream}
-        disabled={!contentType.trim()}
+        disabled={false}
       >
         <Play className="w-4 h-4 mr-2" /> Generate Content
       </Button>

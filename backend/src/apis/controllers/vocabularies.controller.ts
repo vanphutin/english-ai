@@ -10,6 +10,7 @@ import {
 } from '../services/vocabularies.service'
 
 export const postVocabulary = (req: Request, res: Response) => {
+  console.log('request received', req.body)
   addVocabulary(req.body, (err, result) => {
     if (err) {
       return res.status(500).json({ error: err.message })

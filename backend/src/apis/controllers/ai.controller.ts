@@ -166,14 +166,14 @@ export const generateVocab: RequestHandler = async (req, res) => {
 // New streaming endpoints
 export const handleGenerateContentStream: RequestHandler = async (req, res) => {
   try {
-    const { level, contentType } = req.body
+    const { level, contentType, vocabularyIds = [] } = req.body
 
-    if (!level || !contentType) {
-      res.status(400).json({ success: false, message: 'Missing level or contentType' })
+    if (!level) {
+      res.status(400).json({ success: false, message: 'Missing level ' })
       return
     }
 
-    await StreamService.generateContentStream(level, contentType, res)
+    await StreamService.generateContentStream(level, contentType, vocabularyIds, res)
   } catch (error) {
     console.error('Stream content generation error:', error)
     res.status(500).json({ success: false, message: 'Failed to start content stream' })

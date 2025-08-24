@@ -2,6 +2,10 @@ import dotenv from 'dotenv'
 import routes from './apis/routes/index.router'
 import morgan from 'morgan'
 
+//Chặn IPv6 trong Undici
+import dns from 'dns'
+dns.setDefaultResultOrder('ipv4first')
+
 const envFile = process.env.NODE_ENV === 'production' ? '.env.production' : '.env.development'
 dotenv.config({ path: envFile })
 

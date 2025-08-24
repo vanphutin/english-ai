@@ -1,63 +1,100 @@
+// src/components/features/StreamVocabulary/StreamVocabularyPage.tsx
 import { useState } from "react";
-import { useGenerateVocabularyStream } from "../../hooks/useStream";
+import { useContentGeneratorStream } from "../../hooks/useContentGeneratorStream";
+import { Card, Header } from "../../components/common";
 import {
-  Button,
-  Card,
-  ErrorMessage,
-  Header,
-  LoadingSpinner,
-} from "../../components/common";
+  SavedVocabularyCards,
+  StreamingStatus,
+  VocabularyEmptyState,
+  VocabularyFormFields,
+  VocabularyInputForm,
+} from "../../components/stream/StreamVocabulary";
+import type { Vocabulary } from "../../api/types/vocabulary";
 
 export const StreamVocabularyPage: React.FC = () => {
-  const [word, setWord] = useState("");
+  const [inputWord, setInputWord] = useState("");
 
   const {
-    data: vocabData,
-    isLoading,
-    error,
-  } = useGenerateVocabularyStream(word);
+    vocab,
+    setVocab,
+    savedCards,
+    editingId,
+    vocabStatus,
+    generateVocabularyStream,
+    stopVocabularyStream,
+    handleVocabSave,
+    handleVocabEdit,
+    handleVocabDelete,
+    handleVocabClear,
+  } = useContentGeneratorStream();
+
+  const handleGenerateAI = async () => {
+    if (!inputWord.trim()) return;
+    await generateVocabularyStream(inputWord);
+  };
+
+  const shouldShowEmptyState =
+    savedCards.length === 0 && !vocab.word_en && vocabStatus !== "streaming";
+
+  const shouldShowGeneratedForm = vocab.word_en && vocabStatus !== "streaming";
 
   return (
-    <div className="min-h-screen bg-background-light dark:bg-background-dark">
-      <Header title="Generate Vocabulary" />
-      <div className="container mx-auto p-4 pt-24">
-        <Card className="bg-white dark:bg-gray-800">
-          <h2 className="text-2xl font-semibold text-text mb-6">
-            Generate Vocabulary
-          </h2>
+    <div className="min-h-screen bg-bg">
+      <Header title="AI Vocabulary Builder" />
 
-          <div className="mb-4">
-            <label className="block text-text">Word</label>
-            <input
-              type="text"
-              value={word}
-              onChange={(e) => setWord(e.target.value)}
-              className="mt-1 p-2 border rounded w-full bg-white dark:bg-gray-700 text-text"
+      <div className="container mx-auto p-4 pt-24 max-w-4xl space-y-6">
+        {/* Header Section */}
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-bold text-base mb-2">
+            Smart Vocabulary Generator
+          </h1>
+          <p className="text-muted max-w-2xl mx-auto">
+            Enter any English word and let AI generate comprehensive vocabulary
+            cards with definitions, examples, and more
+          </p>
+        </div>
+
+        {/* Main Generator Card */}
+        <Card>
+          <div className="space-y-6">
+            {/* Word Input Form */}
+            <VocabularyInputForm
+              inputWord={inputWord}
+              setInputWord={setInputWord}
+              onGenerate={handleGenerateAI}
+              isLoading={vocabStatus === "streaming"}
             />
+
+            {/* Streaming Status */}
+            {vocabStatus === "streaming" && (
+              <StreamingStatus onStop={stopVocabularyStream} />
+            )}
+
+            {/* Generated Vocabulary Form */}
+            {shouldShowGeneratedForm && (
+              <VocabularyFormFields
+                vocab={vocab as Vocabulary}
+                setVocab={(v: Vocabulary) => setVocab(v)}
+                onSave={handleVocabSave}
+                onClear={handleVocabClear}
+                editingId={editingId}
+              />
+            )}
           </div>
-
-          <Button
-            variant="primary"
-            onClick={() => setWord(word.trim())}
-            disabled={!word}
-          >
-            Generate
-          </Button>
-
-          {isLoading && <LoadingSpinner className="mt-4 mx-auto" />}
-          {error && <ErrorMessage message={error} className="mt-4" />}
-          {vocabData && (
-            <div className="mt-6 p-4 bg-gray-100 dark:bg-gray-700 rounded-lg space-y-2">
-              <p className="text-text">
-                <strong>Word:</strong> {vocabData.word_en}
-              </p>
-              <p className="text-text">
-                <strong>Level:</strong> {vocabData.level}
-              </p>
-            </div>
-          )}
         </Card>
+
+        {/* Saved Vocabulary Cards */}
+        <SavedVocabularyCards
+          savedCards={savedCards}
+          onEdit={handleVocabEdit}
+          onDelete={handleVocabDelete}
+        />
+
+        {/* Empty State */}
+        {shouldShowEmptyState && <VocabularyEmptyState />}
       </div>
     </div>
   );
 };
+
+export default StreamVocabularyPage;

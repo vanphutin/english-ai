@@ -19,7 +19,7 @@ if (GOOGLE_API_KEY) {
 const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY
 let mistral: Mistral | null = null
 if (MISTRAL_API_KEY) {
-  mistral = new Mistral({ apiKey: process.env.MISTRAL_API_KEY })
+  mistral = new Mistral({ apiKey: MISTRAL_API_KEY })
 }
 /**
  * Simple non-streaming call

@@ -23,6 +23,7 @@ export const FolderPage: React.FC = () => {
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null);
   const [formData, setFormData] = useState({
     name: "",
+    user_id: 1,
     description: "",
     is_public: false,
   });
@@ -75,6 +76,7 @@ export const FolderPage: React.FC = () => {
       name: folder.name,
       description: folder.description || "",
       is_public: folder.is_public,
+      user_id: folder.user_id,
     });
     setIsModalOpen(true);
   };
@@ -82,7 +84,7 @@ export const FolderPage: React.FC = () => {
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingFolder(null);
-    setFormData({ name: "", description: "", is_public: false });
+    setFormData({ name: "", description: "", is_public: false, user_id: 1 });
   };
 
   return (

@@ -14,10 +14,10 @@ export const VocabularyModel = {
           return callback(err)
         }
 
-        const vocabSql = `INSERT INTO vocabularies (word_en, pos, level, synonyms, antonyms, pronunciation) VALUES (?, ?, ?, ?, ?, ?)`
+        const vocabSql = `INSERT INTO vocabularies (word_en, level, synonyms, antonyms, pronunciation) VALUES (?, ?, ?, ?, ?)`
         connection.query(
           vocabSql,
-          [vocab.word_en, vocab.pos, vocab.level || 'A1', vocab.synonyms, vocab.antonyms, vocab.pronunciation],
+          [vocab.word_en, vocab.level || 'A1', vocab.synonyms, vocab.antonyms, vocab.pronunciation],
           (err, vocabResult) => {
             if (err) {
               return connection.rollback(() => {
@@ -155,4 +155,14 @@ export const VocabularyModel = {
       callback(null)
     })
   }
+
+  // getVocabularyByIds(ids: number[], callback: (err: Error | null, rows?: Vocabulary[]) => void) {
+  //   if (!ids.length) return callback(null, [])
+
+  //   const placeholders = ids.map(() => '?').join(',')
+  //   pool.query(`SELECT * FROM vocabularies WHERE id IN (${placeholders})`, ids, (err, results) => {
+  //     if (err) return callback(err)
+  //     callback(null, results as Vocabulary[])
+  //   })
+  // }
 }

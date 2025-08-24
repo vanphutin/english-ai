@@ -26,25 +26,47 @@ export const StreamSentenceList: React.FC<Props> = ({
   return (
     <div className="p-6 rounded-xl border-2 border-muted bg-surface shadow-md space-y-4">
       {/* Toàn bộ đoạn văn */}
-      <p className="leading-relaxed text-base flex flex-wrap gap-1">
+      <p className="leading-relaxed text-base">
         {sentences.map((sentence, idx) => {
           const isActive = idx === currentSentenceIndex;
           const isDone = idx < currentSentenceIndex;
-          // const isLocked = idx > currentSentenceIndex;
+
+          // Regex hỗ trợ tiếng Việt và tìm tiêu đề trong **...**
+          const match = sentence.match(/\*\*(.*?)\*\*/u); // Thêm flag 'u' để hỗ trợ Unicode
+          const hasTitle = !!match;
+          const title = hasTitle ? match[1].trim() : "";
+
+          // Xóa tiêu đề và làm sạch nội dung
+          const content = hasTitle
+            ? sentence.replace(/\*\*(.*?)\*\*/u, "").trim()
+            : sentence.trim();
+
+          // Kiểm tra dấu câu kết thúc (., !, ?) để tránh thêm dấu chấm dư thừa
+          const endsWithPunctuation = /[.!?]$/.test(content);
 
           return (
-            <span
-              key={idx}
-              className={`transition rounded-md ${
-                isActive
-                  ? " from-blue-500/20 to-indigo-500/20 text-pink-500 dark:text-pink-400 font-bold  "
-                  : isDone
-                  ? "  text-white dark:text-white"
-                  : " text-gray-400 dark:text-gray-500"
-              }`}
-            >
-              {sentence}.
-            </span>
+            <React.Fragment key={idx}>
+              {hasTitle && (
+                <h2 className="text-xl font-extrabold text-blue-600 dark:text-blue-400 mb-2 text-center">
+                  {title}
+                </h2>
+              )}
+              {content && (
+                <span
+                  className={`transition ${
+                    isActive
+                      ? "from-blue-500/20 to-indigo-500/20 text-pink-500 dark:text-pink-400 font-bold"
+                      : isDone
+                      ? "text-white dark:text-white"
+                      : "text-gray-400 dark:text-gray-500"
+                  }`}
+                >
+                  {content}
+                  {!endsWithPunctuation && "."}
+                </span>
+              )}{" "}
+              {/* Khoảng trắng sau câu */}
+            </React.Fragment>
           );
         })}
       </p>
